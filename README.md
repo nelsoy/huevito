@@ -1,2 +1,5 @@
-# huevito
-El Huevito de las Inversiones — app diaria educativa (no es asesoría financiera)
+# 🥚 El Huevito de las Inversiones
+
+App diaria educativa: https://nelsoy.github.io/huevito/
+
+Se actualiza sola desde la Mac (TradingAgents Huevito). No es asesoría financiera.

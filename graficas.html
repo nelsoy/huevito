@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>🥚 Gráficas El Huevito — zonas y liquidez</title>
+<style>
+:root{--bg:#0f1419;--panel:#171e26;--borde:#26313d;--txt:#e6edf3;--sub:#8b98a5;--verde:#26a269;--rojo:#e5534b;--amar:#d4a72c;--azul:#4c8dff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--borde);flex-wrap:wrap}
+header h1{font-size:17px;margin:0}header .sub{color:var(--sub);font-size:12px}
+.wrap{display:grid;grid-template-columns:270px 1fr;gap:0;min-height:calc(100vh - 54px)}
+aside{border-right:1px solid var(--borde);padding:10px;overflow:auto;max-height:calc(100vh - 54px)}
+aside h3{font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin:14px 6px 6px;color:var(--sub)}
+.fila{display:flex;justify-content:space-between;align-items:center;padding:7px 8px;border-radius:7px;cursor:pointer;gap:8px}
+.fila:hover{background:#1f2832}.fila.sel{background:#22303e;outline:1px solid var(--azul)}
+.fila .n{font-weight:600}.fila .p{color:var(--sub);font-size:12px}.up{color:var(--verde)}.dn{color:var(--rojo)}
+.badge{font-size:11px;padding:1px 6px;border-radius:9px;background:#26313d;color:var(--sub)}
+main{padding:12px 16px;min-width:0}
+.top{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}.top .sym{font-size:24px;font-weight:700}.top .px{font-size:20px}
+.ctrl{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.btn{background:var(--panel);border:1px solid var(--borde);color:var(--txt);padding:5px 11px;border-radius:7px;cursor:pointer;font-size:13px}
+.btn.on{background:var(--azul);border-color:var(--azul);color:#fff}
+.chk{display:flex;align-items:center;gap:5px;font-size:13px;color:var(--sub);margin-right:8px}
+#lienzo{width:100%;height:520px;display:block;background:var(--panel);border:1px solid var(--borde);border-radius:10px;cursor:crosshair;touch-action:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:12px}
+.kpi{background:var(--panel);border:1px solid var(--borde);border-radius:9px;padding:9px 11px}.kpi .l{font-size:11px;color:var(--sub);text-transform:uppercase;letter-spacing:.05em}.kpi .v{font-size:17px;font-weight:600;margin-top:2px}
+.card{background:var(--panel);border:1px solid var(--borde);border-radius:10px;padding:12px 14px;margin-top:12px}
+.card h4{margin:0 0 6px;font-size:14px}.nota{color:var(--sub);font-size:12px}
+.ley span{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:4px}
+@media(max-width:820px){.wrap{grid-template-columns:1fr}aside{max-height:210px;border-right:0;border-bottom:1px solid var(--borde)}#lienzo{height:380px}main{padding:10px}header{padding:9px 12px}header .sub{display:none}}
+</style></head><body>
+<header><h1>🥚 Gráficas El Huevito</h1><span class="sub">Order blocks, liquidez y barridas · datos de Yahoo · actualizado prueba · educativo, no asesoría financiera</span></header>
+<div class="wrap">
+<aside><input id="busca" placeholder="Buscar símbolo…" style="width:100%;padding:7px 9px;border-radius:7px;border:1px solid var(--borde);background:var(--panel);color:var(--txt)">
+<div id="tablero"></div></aside>
+<main>
+<div class="top"><span class="sym" id="sym"></span><span class="px" id="px"></span><span id="chg"></span><span class="badge" id="tend"></span></div>
+<div class="ctrl" id="marcos"></div>
+<div class="ctrl">
+<label class="chk"><input type="checkbox" id="c_ob" checked>Order blocks</label>
+<label class="chk"><input type="checkbox" id="c_rotas">Zonas rotas</label>
+<label class="chk"><input type="checkbox" id="c_liq" checked>Liquidez</label>
+<label class="chk"><input type="checkbox" id="c_barr" checked>Barridas</label>
+<label class="chk"><input type="checkbox" id="c_ema" checked>Promedios 20/50</label>
+<button class="btn" id="reset">Ver todo</button></div>
+<canvas id="lienzo"></canvas>
+<div class="nota" style="margin-top:6px">Rueda o pellizco = zoom · arrastrar = moverse · pasa el cursor para ver cada vela.</div>
+<div class="grid" id="kpis"></div>
+<div class="card"><h4>📖 En cristiano</h4><div id="texto"></div></div>
+<div class="card"><h4>🧪 ¿Funcionan las zonas en este símbolo?</h4><div id="est"></div></div>
+<div class="card ley"><h4>Cómo leer la gráfica</h4>
+<div><span style="background:rgba(38,162,105,.35)"></span><b>Order block alcista:</b> la última vela roja antes de un empujón fuerte hacia arriba. Si el precio regresa ahí, a veces rebota.</div>
+<div><span style="background:rgba(229,83,75,.35)"></span><b>Order block bajista:</b> la última vela verde antes de una caída fuerte. Si el precio sube ahí, a veces se frena.</div>
+<div><span style="background:var(--amar)"></span><b>Liquidez ($):</b> máximos y mínimos que nadie ha vuelto a tocar. Ahí hay stops guardados y el precio suele ir a "barrerlos". "x2", "x3" = varios topes casi iguales: imán más fuerte.</div>
+<div>⚡ <b>Barrida:</b> la vela perforó un máximo o mínimo anterior y cerró de regreso. Muchas veces es una trampa para los que entraron tarde.</div>
+<div>⭐ Zona <b>fuerte</b>: el empujón rompió un máximo/mínimo anterior (cambió la estructura).</div>
+<div class="nota" style="margin-top:6px">Estas zonas son una forma de leer la gráfica, no una garantía. Mira la estadística de cada símbolo antes de confiar en ellas.</div></div>
+</main></div>
+<script>
+const D={"SPY":{"1D":{"precio":738.86,"cambio":-0.03,"atr":13.56,"tendencia":"lateral","puntaje":-0.4,"claves":{"resistencia":753.67,"order_block":[686.75,718.29],"order_block_bajista":[753.67,763.04],"soporte":686.75,"liquidez_abajo":686.75,"liquidez_arriba":763.04,"rsi":49.5,"ema20":736.1,"ema50":747.75,"barrida_reciente":null},"est":{"adelante":5,"base_mov_prom":1.44,"base_sube_pct":52.4,"ob_alcista":{"casos":14,"rebote_pct":71.4,"resultado_prom_pct":1.07},"ob_bajista":{"casos":9,"rebote_pct":55.6,"resultado_prom_pct":-0.08}},"texto":"SPY está de lado, sin dirección clara: mejor no forzar operaciones aquí. La zona donde antes entraron compradores fuertes está entre $686.75 y $718.29; si baja ahí, es donde vale la pena mirar si rebota. Arriba, entre $753.67 y $763.04, antes aparecieron vendedores fuertes: ahí puede frenarse. Debajo de $686.75 hay muchos stops guardados; el precio a veces baja a 'barrerlos' antes de subir.","velas":[[1776297600,701.06,702.78,698.53,701.66],[1776384000,706.14,712.39,705.76,710.14],[1776643200,708.78,709.91,706.14,708.72],[1776729600,710.28,711.28,702.64,704.08],[1776816000,709.15,711.45,708.22,711.21],[1776902400,709.5,712.36,702.28,708.45],[1776988800,710.75,714.47,709.01,713.94],[1777248000,713.17,715.63,712.3,715.17],[1777334400,711.82,712.88,709.25,711.69],[1777420800,711.0,712.2,708.37,711.58],[1777507200,714.63,719.79,710.45,718.66],[1777593600,721.25,724.87,720.47,720.65],[1777852800,720.07,722.12,714.99,718.01],[1777939200,721.77,725.04,721.49,723.77],[1778025600,728.16,734.59,727.82,733.83],[1778112000,735.05,736.13,729.75,731.58],[1778198400,734.93,738.08,734.57,737.62],[1778457600,736.45,740.79,736.45,739.3],[1778544000,736.89,738.84,731.83,738.18],[1778630400,738.47,743.91,735.47,742.31],[1778716800,743.65,749.53,743.56,748.17],[1778803200,741.79,743.46,737.96,739.17],[1779062400,739.83,741.42,733.39,738.65],[1779148800,734.78,737.65,731.53,733.73],[1779235200,735.71,741.87,733.89,741.25],[1779321600,738.64,744.87,737.03,742.72],[1779408000,746.24,748.94,744.48,745.64],[1779753600,750.01,752.13,748.37,750.59],[1779840000,750.88,751.38,748.22,750.46],[1779926400,750.25,755.15,749.23,754.6],[1780012800,755.9,758.08,754.69,756.48],[1780272000,755.36,760.28,754.69,758.54],[1780358400,757.03,760.4,756.75,759.57],[1780444800,758.15,758.8,753.57,754.24],[1780531200,752.1,758.31,751.47,757.09],[1780617600,752.31,752.82,735.53,737.55],[1780876800,743.36,745.34,738.19,739.22],[1780963200,743.63,746.9,722.59,737.05],[1781049600,733.39,738.38,725.33,725.43],[1781136000,728.76,740.0,724.41,737.76],[1781222400,740.71,744.44,735.03,741.75],[1781481600,751.85,756.68,751.76,754.83],[1781568000,754.55,755.44,749.88,750.33],[1781654400,751.29,752.15,739.22,740.96],[1781740800,747.76,748.23,743.86,746.74],[1782086400,747.7,750.18,743.13,744.39],[1782172800,733.81,739.63,732.3,733.58],[1782259200,735.17,739.95,730.84,733.24],[1782345600,738.91,739.37,729.6,734.3],[1782432000,728.95,736.53,716.58,728.99],[1782691200,736.53,741.56,732.09,741.0],[1782777600,741.29,748.02,740.89,746.77],[1782864000,745.0,749.44,742.38,745.76],[1782950400,747.4,751.31,740.03,744.78],[1783296000,748.74,752.41,747.41,751.28],[1783382400,750.22,750.96,745.21,747.71],[1783468800,743.16,746.15,739.51,745.4],[1783555200,747.35,751.97,745.59,751.71],[1783641600,752.05,755.42,748.1,754.95],[1783900800,752.47,753.91,748.0,749.17],[1783987200,750.91,753.34,748.66,751.83],[1784073600,754.24,755.58,750.2,754.81],[1784160000,752.76,754.57,747.88,750.72],[1784246400,742.08,747.29,740.8,743.29],[1784505600,747.06,748.73,741.51,742.09],[1784592000,746.29,749.04,744.18,748.28],[1784678400,746.62,750.02,746.37,747.41],[1784764800,739.37,742.56,735.21,738.18],[1784851200,738.51,743.72,737.29,738.93],[1785110400,744.91,745.53,735.87,739.09],[1785196800,739.19,742.79,735.98,740.86],[1785283200,739.97,742.68,729.1,729.46],[1785369600,736.05,742.45,734.59,741.69],[1785456000,744.68,748.9,737.68,747.03],[1785715200,749.44,758.58,748.8,757.67],[1785801600,760.63,773.41,760.52,771.33],[1785888000,775.85,776.85,769.51,769.79],[1785974400,770.21,771.82,767.46,768.56],[1786060800,771.02,773.92,769.61,773.26],[1786320000,772.6,775.05,771.62,773.03],[1786406400,774.53,774.61,769.2,770.56],[1786492800,774.71,774.9,771.28,772.49],[1786579200,774.87,779.37,774.11,777.88],[1786665600,778.54,778.8,775.43,776.34],[1786924800,776.18,776.78,772.51,772.67],[1787011200,768.7,769.5,766.92,767.45],[1787097600,770.36,772.47,768.1,769.06],[1787184000,765.96,768.15,762.04,762.6],[1787270400,766.05,767.85,764.17,765.72],[1787529600,764.78,765.22,762.08,763.47],[1787616000,766.16,766.78,763.05,765.91],[1787702400,764.73,767.35,763.93,766.08],[1787788800,768.5,772.36,767.16,771.1],[1787875200,771.76,775.3,768.31,769.35],[1788134400,767.33,768.0,764.72,767.05],[1788220800,762.01,764.67,759.48,761.78],[1788307200,762.45,766.43,761.73,765.16],[1788393600,767.9,774.03,767.45,773.17],[1788480000,772.01,772.87,769.0,770.19],[1788825600,769.07,769.7,765.14,765.96],[1788912000,764.08,764.47,760.94,762.4],[1788998400,758.03,760.11,756.64,757.83],[1789084800,764.72,766.38,763.6,764.29],[1789344000,759.0,763.52,757.93,760.88],[1789430400,760.12,760.35,756.15,757.39],[1789516800,759.5,761.67,749.6,754.05],[1789603200,763.15,763.57,759.96,762.6],[1789689600,761.31,762.0,757.97,761.69],[1789948800,766.25,774.89,766.03,773.5],[1790035200,774.03,775.14,772.57,773.38],[1790121600,772.79,773.05,766.5,767.81],[1790208000,764.07,768.95,763.25,767.18],[1790294400,768.78,772.28,766.29,771.35],[1790553600,768.35,769.54,763.72,765.61],[1790640000,766.83,766.98,762.35,764.2],[1790726400,766.45,769.41,762.18,762.63],[1790812800,764.36,765.65,758.79,763.99],[1790899200,770.58,772.65,767.15,769.64],[1791158400,769.69,776.61,769.63,774.83],[1791244800,778.15,781.62,777.96,779.09],[1791331200,775.77,779.1,773.61,777.22],[1791417600,774.86,777.09,770.44,773.93],[1791504000,776.24,779.42,775.14,778.57],[1791763200,778.78,779.4,777.05,778.1],[1791849600,777.34,778.75,775.95,778.01],[1791936000,774.92,776.35,766.71,769.6],[1792022400,766.25,772.87,764.43,771.79],[1792108800,773.24,773.25,760.64,763.25],[1792368000,767.23,770.46,765.82,766.48],[1792454400,765.86,772.29,764.25,769.05],[1792540800,771.17,774.44,768.4,773.09],[1792627200,766.37,767.71,761.17,763.96],[1792713600,759.9,763.47,758.68,759.97],[1792972800,762.25,767.73,761.63,765.37],[1793059200,767.34,771.14,765.21,769.66],[1793145600,771.43,773.36,769.24,772.31],[1793232000,768.79,770.76,766.62,769.36],[1793318400,761.38,761.46,750.36,755.72],[1793577600,759.45,763.86,751.6,752.1],[1793664000,752.73,757.07,752.39,754.35],[1793750400,762.99,775.64,762.64,766.81],[1793836800,765.47,765.97,732.71,733.0],[1793923200,734.82,742.21,734.58,735.29],[1794182400,741.95,755.42,741.03,752.69],[1794268800,747.94,752.14,744.86,749.92],[1794355200,756.8,762.51,754.9,759.81],[1794441600,753.98,763.04,753.67,757.12],[1794528000,760.07,760.12,747.88,754.37],[1794787200,749.66,749.82,738.07,739.95],[1794873600,738.39,739.76,727.0,732.44],[1794960000,733.37,735.06,726.8,730.2],[1795046400,737.46,739.9,715.65,715.87],[1795132800,713.56,718.29,686.75,689.81],[1795392000,724.33,727.98,713.53,722.29],[1795478400,715.15,720.93,712.14,718.78],[1795564800,703.2,718.43,695.45,716.7],[1795737600,725.86,729.15,719.61,728.32],[1795996800,731.83,735.74,728.83,732.92],[1796083200,735.52,740.24,733.44,739.05],[1796169600,737.95,741.32,736.75,738.86]],"zonas":[{"tipo":"ob_alcista","ini":0,"fin":159,"bajo":629.28,"alto":640.37,"rota":false,"fuerte":false,"toques":0},{"tipo":"ob_alcista","ini":0,"fin":159,"bajo":678.45,"alto":682.03,"rota":false,"fuerte":true,"toques":0},{"tipo":"ob_alcista","ini":11,"fin":151,"bajo":720.47,"alto":724.87,"rota":true,"fuerte":true,"toques":3},{"tipo":"ob_alcista","ini":12,"fin":152,"bajo":714.99,"alto":722.12,"rota":true,"fuerte":true,"toques":2},{"tipo":"ob_bajista","ini":20,"fin":27,"bajo":743.56,"alto":749.53,"rota":true,"fuerte":false,"toques":1},{"tipo":"ob_alcista","ini":23,"fin":38,"bajo":731.53,"alto":737.65,"rota":true,"fuerte":false,"toques":2},{"tipo":"ob_bajista","ini":32,"fin":75,"bajo":756.75,"alto":760.4,"rota":true,"fuerte":false,"toques":1},{"tipo":"ob_bajista","ini":34,"fin":75,"bajo":751.47,"alto":758.31,"rota":true,"fuerte":false,"toques":4},{"tipo":"ob_alcista","ini":38,"fin":151,"bajo":725.33,"alto":738.38,"rota":true,"fuerte":false,"toques":4},{"tipo":"ob_alcista","ini":71,"fin":151,"bajo":729.1,"alto":742.68,"rota":true,"fuerte":true,"toques":2},{"tipo":"ob_alcista","ini":95,"fin":101,"bajo":759.48,"alto":764.67,"rota":true,"fuerte":false,"toques":1},{"tipo":"ob_bajista","ini":97,"fin":118,"bajo":767.45,"alto":774.03,"rota":true,"fuerte":false,"toques":3},{"tipo":"ob_alcista","ini":105,"fin":141,"bajo":749.6,"alto":761.67,"rota":true,"fuerte":false,"toques":4},{"tipo":"ob_alcista","ini":106,"fin":137,"bajo":759.96,"alto":763.57,"rota":true,"fuerte":false,"toques":4},{"tipo":"ob_alcista","ini":115,"fin":132,"bajo":762.18,"alto":769.41,"rota":true,"fuerte":false,"toques":1},{"tipo":"ob_alcista","ini":116,"fin":137,"bajo":758.79,"alto":765.65,"rota":true,"fuerte":true,"toques":3},{"tipo":"ob_bajista","ini":124,"fin":159,"bajo":775.95,"alto":778.75,"rota":false,"fuerte":false,"toques":0},{"tipo":"ob_bajista","ini":136,"fin":159,"bajo":766.62,"alto":770.76,"rota":false,"fuerte":true,"toques":1},{"tipo":"ob_alcista","ini":138,"fin":142,"bajo":751.6,"alto":763.86,"rota":true,"fuerte":false,"toques":0},{"tipo":"ob_bajista","ini":139,"fin":145,"bajo":752.39,"alto":757.07,"rota":true,"fuerte":true,"toques":1},{"tipo":"ob_alcista","ini":141,"fin":149,"bajo":732.71,"alto":765.97,"rota":true,"fuerte":false,"toques":1},{"tipo":"ob_bajista","ini":146,"fin":159,"bajo":753.67,"alto":763.04,"rota":false,"fuerte":true,"toques":0},{"tipo":"ob_alcista","ini":152,"fin":159,"bajo":686.75,"alto":718.29,"rota":false,"fuerte":false,"toques":0}],"niveles":[{"tipo":"liq_arriba","ini":119,"precio":781.62,"iguales":1},{"tipo":"liq_arriba","ini":140,"precio":775.64,"iguales":1},{"tipo":"liq_arriba","ini":146,"precio":763.04,"iguales":1},{"tipo":"liq_abajo","ini":0,"precio":629.28,"iguales":1},{"tipo":"liq_abajo","ini":152,"precio":686.75,"iguales":1}],"barridas":[{"tipo":"alcista","i":49,"nivel":722.59},{"tipo":"bajista","i":108,"nivel":774.03},{"tipo":"bajista","i":118,"nivel":775.14},{"tipo":"bajista","i":140,"nivel":773.36}],"ema20":[674.35,677.76,680.71,682.93,685.63,687.8,690.29,692.66,694.47,696.1,698.25,700.38,702.06,704.13,706.96,709.3,712.0,714.6,716.85,719.27,722.02,723.66,725.08,725.91,727.37,728.83,730.43,732.35,734.08,736.03,737.98,739.94,741.81,742.99,744.33,743.69,743.26,742.67,741.03,740.72,740.82,742.15,742.93,742.74,743.12,743.24,742.32,741.46,740.78,739.65,739.78,740.45,740.95,741.32,742.27,742.78,743.03,743.86,744.92,745.32,745.94,746.79,747.16,746.79,746.34,746.53,746.61,745.81,745.15,744.58,744.22,742.82,742.71,743.12,744.51,747.06,749.23,751.07,753.18,755.07,756.55,758.06,759.95,761.51,762.58,763.04,763.61,763.52,763.73,763.7,763.91,764.12,764.78,765.22,765.39,765.05,765.06,765.83,766.25,766.22,765.86,765.09,765.02,764.62,763.93,762.99,762.95,762.83,763.85,764.76,765.05,765.25,765.83,765.81,765.66,765.37,765.24,765.66,766.53,767.73,768.63,769.14,770.03,770.8,771.49,771.31,771.35,770.58,770.19,770.08,770.37,769.76,768.83,768.5,768.61,768.96,769.0,767.73,766.25,765.11,765.27,762.2,759.64,758.98,758.11,758.27,758.16,757.8,756.1,753.85,751.6,748.19,742.63,740.7,738.61,736.52,735.74,735.47,735.81,736.1],"ema50":[673.54,674.97,676.3,677.38,678.71,679.88,681.21,682.54,683.69,684.78,686.11,687.46,688.66,690.04,691.76,693.32,695.06,696.79,698.41,700.14,702.02,703.48,704.86,705.99,707.37,708.76,710.2,711.79,713.3,714.92,716.55,718.2,719.82,721.17,722.58,723.17,723.8,724.32,724.36,724.89,725.55,726.7,727.62,728.15,728.87,729.48,729.64,729.78,729.96,729.92,730.36,731.0,731.58,732.1,732.85,733.43,733.9,734.6,735.4,735.94,736.56,737.28,737.8,738.02,738.18,738.58,738.92,738.89,738.89,738.9,738.98,738.61,738.73,739.05,739.78,741.02,742.15,743.18,744.36,745.49,746.47,747.49,748.68,749.77,750.67,751.32,752.02,752.43,752.95,753.37,753.86,754.34,755.0,755.56,756.01,756.24,756.59,757.24,757.74,758.07,758.24,758.22,758.46,758.55,758.51,758.33,758.5,758.63,759.21,759.76,760.08,760.36,760.79,760.98,761.1,761.16,761.28,761.6,762.12,762.79,763.35,763.77,764.35,764.89,765.4,765.57,765.81,765.71,765.74,765.87,766.15,766.07,765.83,765.81,765.96,766.21,766.33,765.92,765.38,764.94,765.02,763.76,762.64,762.25,761.77,761.69,761.51,761.23,760.4,759.3,758.16,756.5,753.89,752.65,751.32,749.96,749.11,748.48,748.11,747.75]}}};
+const $=id=>document.getElementById(id);
+const fmt=(x,d=2)=>x==null?'—':Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+let sym=Object.keys(D)[0]||null, marco='1D', vista=null, hover=null;
+const cv=$('lienzo'), cx=cv.getContext('2d');
+
+function tablero(){
+  const q=$('busca').value.trim().toUpperCase();
+  const grupos={alcista:[],bajista:[],lateral:[]};
+  for(const s of Object.keys(D)){const p=D[s]['1D']||D[s]['1H'];if(!p)continue;if(q&&!s.includes(q))continue;grupos[p.tendencia].push([s,p]);}
+  grupos.alcista.sort((a,b)=>b[1].puntaje-a[1].puntaje);grupos.bajista.sort((a,b)=>a[1].puntaje-b[1].puntaje);
+  grupos.lateral.sort((a,b)=>Math.abs(b[1].puntaje)-Math.abs(a[1].puntaje));
+  const t=$('tablero');t.innerHTML='';
+  const nombres={alcista:'🟢 Alcistas (más fuertes primero)',bajista:'🔴 Bajistas (más débiles primero)',lateral:'⚪ De lado (mejor no forzar)'};
+  for(const g of ['alcista','bajista','lateral']){
+    if(!grupos[g].length)continue;const h=document.createElement('h3');h.textContent=nombres[g];t.append(h);
+    grupos[g].forEach(([s,p],k)=>{const f=document.createElement('div');f.className='fila'+(s===sym?' sel':'');
+      f.innerHTML=`<span><span class="p">${String(k+1).padStart(2,'0')}</span> <span class="n">${s}</span></span><span><span class="${p.cambio>=0?'up':'dn'}">${p.cambio>=0?'+':''}${fmt(p.cambio)}%</span> <span class="badge">${p.puntaje>0?'+':''}${Math.round(p.puntaje)}</span></span>`;
+      f.onclick=()=>{sym=s;vista=null;pintarTodo();};t.append(f);});
+  }
+}
+function marcosUI(){const m=$('marcos');m.innerHTML='';for(const k of ['1D','1H']){if(!D[sym]||!D[sym][k])continue;const b=document.createElement('button');b.className='btn'+(k===marco?' on':'');b.textContent=k==='1D'?'Diario':'Por hora';b.onclick=()=>{marco=k;vista=null;pintarTodo();};m.append(b);}}
+function P(){const d=D[sym];if(!d)return null;if(!d[marco])marco=d['1D']?'1D':'1H';return d[marco];}
+
+function info(){
+  const p=P();if(!p)return;const k=p.claves;
+  $('sym').textContent=sym;$('px').textContent='$'+fmt(p.precio);
+  $('chg').innerHTML=`<span class="${p.cambio>=0?'up':'dn'}">${p.cambio>=0?'▲ +':'▼ '}${fmt(p.cambio)}%</span>`;
+  $('tend').textContent={alcista:'🟢 alcista',bajista:'🔴 bajista',lateral:'⚪ de lado'}[p.tendencia]+' · puntaje '+Math.round(p.puntaje);
+  const ob=k.order_block?`$${fmt(k.order_block[0])}–${fmt(k.order_block[1])}`:'—';
+  const obb=k.order_block_bajista?`$${fmt(k.order_block_bajista[0])}–${fmt(k.order_block_bajista[1])}`:'—';
+  const items=[['Resistencia',k.resistencia?'$'+fmt(k.resistencia):'—'],['Order block bajista',obb],['Order block alcista',ob],['Soporte',k.soporte?'$'+fmt(k.soporte):'—'],
+    ['Liquidez arriba',k.liquidez_arriba?'$'+fmt(k.liquidez_arriba):'—'],['Liquidez abajo',k.liquidez_abajo?'$'+fmt(k.liquidez_abajo):'—'],['RSI',fmt(k.rsi,0)],['Rango diario normal (ATR)','$'+fmt(p.atr)]];
+  $('kpis').innerHTML=items.map(([l,v])=>`<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div></div>`).join('');
+  $('texto').textContent=p.texto;
+  const e=p.est,a=e.ob_alcista||{},b=e.ob_bajista||{};
+  const linea=(n,x,dir)=>x.casos?`<div><b>${n}:</b> de ${x.casos} veces que el precio regresó a la zona, en ${fmt(x.rebote_pct,0)}% ${dir} en las siguientes ${e.adelante} velas (resultado promedio ${x.resultado_prom_pct>=0?'+':''}${fmt(x.resultado_prom_pct)}%).</div>`:`<div><b>${n}:</b> todavía no hay casos suficientes.</div>`;
+  const pocos=(a.casos||0)+(b.casos||0)<20?'<div class="nota">⚠️ Son pocos casos: tómalo como pista, no como prueba.</div>':'';
+  $('est').innerHTML=linea('Zonas alcistas',a,'rebotó hacia arriba')+linea('Zonas bajistas',b,'se frenó y bajó')+
+    `<div class="nota">Para comparar: en un periodo cualquiera de ${e.adelante} velas el precio sube ${fmt(e.base_sube_pct,0)}% de las veces. Si las zonas no están claramente arriba de eso, no le dan ventaja.</div>`+pocos;
+}
+
+function ajustar(){const r=cv.getBoundingClientRect(),dpr=window.devicePixelRatio||1;cv.width=r.width*dpr;cv.height=r.height*dpr;cx.setTransform(dpr,0,0,dpr,0,0);return r;}
+function pintar(){
+  const p=P();const r=ajustar();const W=r.width,H=r.height;cx.clearRect(0,0,W,H);if(!p)return;
+  const V=p.velas,n=V.length;if(!vista)vista=[Math.max(0,n-(W<600?70:120)),n+4];
+  let [a,b]=vista;a=Math.max(-5,a);b=Math.min(n+30,b);vista=[a,b];
+  const der=64,abajo=24,ancho=W-der,alto=H-abajo;
+  const ia=Math.max(0,Math.floor(a)),ib=Math.min(n-1,Math.ceil(b));
+  let lo=Infinity,hi=-Infinity;for(let i=ia;i<=ib;i++){lo=Math.min(lo,V[i][3]);hi=Math.max(hi,V[i][2]);}
+  const pad=(hi-lo)*0.08||1;lo-=pad;hi+=pad;
+  const X=i=>(i-a+0.5)/(b-a)*ancho, Y=v=>(hi-v)/(hi-lo)*alto, w=Math.max(1,ancho/(b-a)*0.7);
+  // cuadrícula
+  cx.strokeStyle='#22303c';cx.lineWidth=1;cx.fillStyle='#8b98a5';cx.font='11px sans-serif';
+  const paso=Math.pow(10,Math.floor(Math.log10((hi-lo)/5)));const st=[1,2,5,10].map(m=>m*paso).find(s=>(hi-lo)/s<=7);
+  for(let v=Math.ceil(lo/st)*st;v<hi;v+=st){cx.beginPath();cx.moveTo(0,Y(v));cx.lineTo(ancho,Y(v));cx.stroke();cx.fillText(fmt(v,st<1?2:0),ancho+6,Y(v)+4);}
+  const cada=Math.max(1,Math.round((b-a)/7));
+  for(let i=ia;i<=ib;i+=cada){const d=new Date(V[i][0]*1000);const t=marco==='1D'?d.toLocaleDateString('es',{day:'numeric',month:'short'}):d.toLocaleDateString('es',{day:'numeric',month:'short'})+' '+d.getHours()+'h';cx.fillText(t,X(i)-18,H-7);}
+  cx.save();cx.beginPath();cx.rect(0,0,ancho,alto);cx.clip();
+  // zonas
+  if($('c_ob').checked)for(const z of p.zonas){if(z.rota&&!$('c_rotas').checked)continue;const al=z.tipo==='ob_alcista';
+    const x1=X(z.ini)-w/2,x2=z.rota?X(z.fin):ancho;cx.fillStyle=al?(z.rota?'rgba(38,162,105,.10)':'rgba(38,162,105,.24)'):(z.rota?'rgba(229,83,75,.10)':'rgba(229,83,75,.24)');
+    cx.fillRect(x1,Y(z.alto),x2-x1,Math.max(2,Y(z.bajo)-Y(z.alto)));cx.strokeStyle=al?'rgba(38,162,105,.7)':'rgba(229,83,75,.7)';cx.strokeRect(x1,Y(z.alto),x2-x1,Math.max(2,Y(z.bajo)-Y(z.alto)));
+    if(!z.rota){cx.fillStyle=al?'#5fd39a':'#ff8a83';cx.font='11px sans-serif';cx.fillText((z.fuerte?'⭐ ':'')+(al?'OB alcista':'OB bajista'),Math.max(4,x1+4),al?Y(z.bajo)-4:Y(z.alto)+12);}}
+  if($('c_ema').checked){for(const [s,col] of [['ema20','#4c8dff'],['ema50','#b083f0']]){cx.strokeStyle=col;cx.lineWidth=1.3;cx.beginPath();let ok=false;for(let i=ia;i<=ib;i++){const v=p[s][i];if(v==null)continue;ok?cx.lineTo(X(i),Y(v)):cx.moveTo(X(i),Y(v));ok=true;}cx.stroke();}}
+  // velas
+  for(let i=ia;i<=ib;i++){const [t,o,h,l,c]=V[i];const up=c>=o;cx.strokeStyle=cx.fillStyle=up?'#26a269':'#e5534b';
+    cx.beginPath();cx.moveTo(X(i),Y(h));cx.lineTo(X(i),Y(l));cx.stroke();const y1=Y(Math.max(o,c)),y2=Y(Math.min(o,c));cx.fillRect(X(i)-w/2,y1,w,Math.max(1,y2-y1));}
+  // liquidez
+  if($('c_liq').checked)for(const v of p.niveles){cx.strokeStyle='#d4a72c';cx.setLineDash([5,4]);cx.lineWidth=1.2;cx.beginPath();cx.moveTo(X(v.ini),Y(v.precio));cx.lineTo(ancho,Y(v.precio));cx.stroke();cx.setLineDash([]);
+    cx.fillStyle='#d4a72c';cx.font='11px sans-serif';cx.fillText('$ liquidez'+(v.iguales>1?' x'+v.iguales:'')+(v.tipo==='liq_arriba'?' ↑':' ↓'),ancho-110,Y(v.precio)+(v.tipo==='liq_arriba'?-4:12));}
+  if($('c_barr').checked)for(const s of p.barridas){if(s.i<ia||s.i>ib)continue;const V_=V[s.i];cx.font='13px sans-serif';cx.fillText('⚡',X(s.i)-6,s.tipo==='alcista'?Y(V_[3])+16:Y(V_[2])-5);}
+  cx.restore();
+  // último precio
+  const ult=V[n-1][4];cx.fillStyle='#4c8dff';cx.fillRect(ancho,Y(ult)-9,der,18);cx.fillStyle='#fff';cx.font='bold 11px sans-serif';cx.fillText(fmt(ult),ancho+5,Y(ult)+4);
+  cx.strokeStyle='rgba(76,141,255,.5)';cx.setLineDash([2,3]);cx.beginPath();cx.moveTo(0,Y(ult));cx.lineTo(ancho,Y(ult));cx.stroke();cx.setLineDash([]);
+  // cursor
+  if(hover){const i=Math.round(hover.x/ancho*(b-a)+a-0.5);if(i>=0&&i<n&&hover.x<ancho){const [t,o,h,l,c]=V[i];cx.strokeStyle='rgba(255,255,255,.25)';cx.beginPath();cx.moveTo(X(i),0);cx.lineTo(X(i),alto);cx.moveTo(0,hover.y);cx.lineTo(ancho,hover.y);cx.stroke();
+    const precioY=hi-hover.y/alto*(hi-lo);cx.fillStyle='#26313d';cx.fillRect(ancho,hover.y-9,der,18);cx.fillStyle='#fff';cx.fillText(fmt(precioY),ancho+5,hover.y+4);
+    const d=new Date(t*1000);const txt=`${d.toLocaleDateString('es',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}${marco==='1H'?' '+d.getHours()+':00':''}  A ${fmt(o)}  M ${fmt(h)}  m ${fmt(l)}  C ${fmt(c)}  ${c>=o?'▲':'▼'} ${fmt((c-o)/o*100)}%`;
+    cx.fillStyle='rgba(15,20,25,.85)';cx.fillRect(6,6,cx.measureText(txt).width+14,22);cx.fillStyle='#e6edf3';cx.fillText(txt,13,21);}}
+}
+function pintarTodo(){tablero();marcosUI();info();pintar();}
+// interacción
+let arr=null;
+cv.addEventListener('wheel',e=>{e.preventDefault();if(!vista)return;const r=cv.getBoundingClientRect();const f=Math.min(1,(e.clientX-r.left)/(r.width-64));const [a,b]=vista;const centro=a+(b-a)*f;const z=e.deltaY>0?1.15:0.87;const nb=Math.max(15,Math.min(600,(b-a)*z));vista=[centro-nb*f,centro+nb*(1-f)];pintar();},{passive:false});
+cv.addEventListener('pointerdown',e=>{arr={x:e.clientX,v:vista.slice()};cv.setPointerCapture(e.pointerId);});
+cv.addEventListener('pointermove',e=>{const r=cv.getBoundingClientRect();hover={x:e.clientX-r.left,y:e.clientY-r.top};if(arr){const dx=(e.clientX-arr.x)/(r.width-64)*(arr.v[1]-arr.v[0]);vista=[arr.v[0]-dx,arr.v[1]-dx];}pintar();});
+cv.addEventListener('pointerup',()=>arr=null);cv.addEventListener('pointerleave',()=>{hover=null;arr=null;pintar();});
+['c_ob','c_rotas','c_liq','c_barr','c_ema'].forEach(id=>$(id).onchange=pintar);
+$('reset').onclick=()=>{const p=P();vista=[-1,p.velas.length+4];pintar();};
+$('busca').oninput=tablero;window.addEventListener('resize',pintar);
+if(sym)pintarTodo();else document.querySelector('main').innerHTML='<p>No se pudieron bajar datos. Revisa tu internet y vuelve a intentar.</p>';
+</script></body></html>
